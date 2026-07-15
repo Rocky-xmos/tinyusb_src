@@ -929,6 +929,25 @@ static bool process_control_request(uint8_t rhport, tusb_control_request_t const
 
 // Process Set Configure Request
 // This function parse configuration descriptor & open drivers accordingly
+#if CFG_TUD_AUDIO
+static uint8_t audio10_get_interface_count(tusb_desc_interface_t const *itf_desc,
+                                            uint16_t max_len)
+{
+  uint8_t const *p_desc = tu_desc_next((uint8_t const *) itf_desc);
+  uint8_t const *p_end = ((uint8_t const *) itf_desc) + max_len;
+
+  // UAC1 AC header: bInCollection is immediately after wTotalLength.
+  if (tu_desc_in_bounds(p_desc, p_end) &&
+      tu_desc_type(p_desc) == TUSB_DESC_CS_INTERFACE &&
+      tu_desc_subtype(p_desc) == AUDIO10_CS_AC_INTERFACE_HEADER &&
+      p_desc[0] >= 8 && tu_desc_in_bounds(p_desc + 7, p_end)) {
+    return (uint8_t) (1u + p_desc[7]);
+  }
+
+  return 1;
+}
+#endif
+
 static bool process_set_config(uint8_t rhport, uint8_t cfg_num)
 {
   // index is cfg_num-1
@@ -981,6 +1000,15 @@ static bool process_set_config(uint8_t rhport, uint8_t cfg_num)
         // BTH (even CDC) with class in device descriptor (single interface)
         if ( assoc_itf_count == 1)
         {
+          #if CFG_TUD_AUDIO
+          // UAC1 has no mandatory IAD. Bind the AS interfaces listed in the
+          // AC header so their standard SET_INTERFACE requests reach audio.
+          if (driver->open == audiod_open &&
+              desc_itf->bInterfaceProtocol == AUDIO_INT_PROTOCOL_CODE_V1) {
+            assoc_itf_count = audio10_get_interface_count(desc_itf, remaining_len);
+          }
+          #endif
+
           #if CFG_TUD_CDC
           if ( driver->open == cdcd_open ) assoc_itf_count = 2;
           #endif

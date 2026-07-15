@@ -35,6 +35,17 @@
  extern "C" {
 #endif
 
+// Endpoint buffer declaration helpers used by newer class drivers.
+// This SDK's TinyUSB core predates the dcache-aware variants, so keep the
+// existing memory alignment semantics while preserving the generated member name.
+#ifndef TUD_EPBUF_DEF
+#define TUD_EPBUF_DEF(_name, _size) CFG_TUD_MEM_ALIGN uint8_t _name[_size]
+#endif
+
+#ifndef TUD_EPBUF_TYPE_DEF
+#define TUD_EPBUF_TYPE_DEF(_type, _name) CFG_TUD_MEM_ALIGN _type _name
+#endif
+
 /*------------------------------------------------------------------*/
 /* CONSTANTS
  *------------------------------------------------------------------*/
@@ -228,7 +239,8 @@ typedef enum {
 // TODO remove
 enum {
   DESC_OFFSET_LEN  = 0,
-  DESC_OFFSET_TYPE = 1
+  DESC_OFFSET_TYPE = 1,
+  DESC_OFFSET_SUBTYPE = 2
 };
 
 enum {
@@ -514,9 +526,18 @@ TU_ATTR_ALWAYS_INLINE static inline uint8_t tu_desc_type(void const* desc) {
   return ((uint8_t const*) desc)[DESC_OFFSET_TYPE];
 }
 
+// get descriptor subtype
+TU_ATTR_ALWAYS_INLINE static inline uint8_t tu_desc_subtype(void const* desc) {
+  return ((uint8_t const*) desc)[DESC_OFFSET_SUBTYPE];
+}
+
 // get descriptor length
 TU_ATTR_ALWAYS_INLINE static inline uint8_t tu_desc_len(void const* desc) {
   return ((uint8_t const*) desc)[DESC_OFFSET_LEN];
+}
+
+TU_ATTR_ALWAYS_INLINE static inline bool tu_desc_in_bounds(uint8_t const *p_desc, uint8_t const *desc_end) {
+  return p_desc < desc_end && tu_desc_next(p_desc) <= desc_end;
 }
 
 // find descriptor that match byte1 (type)
